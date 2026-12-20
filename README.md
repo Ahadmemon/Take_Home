@@ -12,10 +12,13 @@ Offline-first Flutter app for logging daily shop visits. Visits are persisted im
 
 ## Project Structure
 
-- [lib/main.dart](lib/main.dart) — App shell, theme, `VisitsPage`, `LogVisitPage`, and UI components.
-- [lib/visits.dart](lib/visits.dart) — Domain model (`Visit`, `VisitOutcome`), `SqliteVisitStore`, `LocalVisitEndpoint`, and `VisitController`.
+- [lib/main.dart](lib/main.dart) — App entrypoint and `FieldbookApp` lifecycle wrapper (opens/closes SQLite, triggers sync on resume).
+- [lib/theme.dart](lib/theme.dart) — Colors, `buildFieldbookTheme()`, and shared layout primitives (`PageWidth`, `ActionBar`, `StatusPill`, `FieldLabel`).
+- [lib/visits_page.dart](lib/visits_page.dart) — `VisitsPage` with a lazy `CustomScrollView` + `SliverList.builder`, `DayPanel`, `SyncStrip`, and `VisitCard`.
+- [lib/log_visit_page.dart](lib/log_visit_page.dart) — `LogVisitPage` form with validation and save guard.
+- [lib/visits.dart](lib/visits.dart) — Domain model (`Visit`, `VisitOutcome`), `SqliteVisitStore`, `LocalVisitEndpoint`, and `VisitController` (with injectable clock for deterministic date testing).
 - [test/visits_test.dart](test/visits_test.dart) — Unit and SQLite persistence tests.
-- [test/flow_test.dart](test/flow_test.dart) — Widget flow tests covering logging, validation, and sync retry.
+- [test/flow_test.dart](test/flow_test.dart) — Widget flow tests covering logging, validation, sync retry, clock rendering, and lazy scrolling.
 
 ## Running
 

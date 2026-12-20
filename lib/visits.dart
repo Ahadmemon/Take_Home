@@ -149,41 +149,58 @@ class VisitController extends ChangeNotifier {
     this.store,
     this.endpoint, {
     this.retryInterval = const Duration(seconds: 20),
-  });
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final VisitStore store;
   final VisitEndpoint endpoint;
   final Duration retryInterval;
+  final DateTime Function() _clock;
   final Random _random = Random.secure();
   Timer? _timer;
   bool _running = false;
   bool _requested = false;
   bool _disposed = false;
-  int _refreshGeneration = 0;
+  Future<void>? _refreshFuture;
+  bool _refreshAgain = false;
   List<Visit> visits = [];
   int pendingCount = 0;
   bool syncFailed = false;
   bool syncing = false;
   String? error;
 
+  DateTime now() => _clock();
+
   void _update() {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> refresh() async {
-    final generation = ++_refreshGeneration;
-    try {
-      final today = await store.forDay(DateTime.now());
-      final pending = await store.pending();
-      if (generation != _refreshGeneration) return;
-      visits = today;
-      pendingCount = pending.length;
-      error = null;
-    } catch (_) {
-      if (generation != _refreshGeneration) return;
-      error = 'Could not read visits on this device. Please try again.';
+  Future<void> refresh() {
+    if (_refreshFuture != null) {
+      _refreshAgain = true;
+      return _refreshFuture!;
     }
-    _update();
+    return _refreshFuture = _runRefresh();
+  }
+
+  Future<void> _runRefresh() async {
+    try {
+      do {
+        _refreshAgain = false;
+        try {
+          final today = await store.forDay(_clock());
+          final pending = await store.pending();
+          visits = today;
+          pendingCount = pending.length;
+          error = null;
+        } catch (_) {
+          error = 'Could not read visits on this device. Please try again.';
+        }
+        _update();
+      } while (_refreshAgain && !_disposed);
+    } finally {
+      _refreshFuture = null;
+    }
   }
 
   Future<void> start() async {
@@ -197,15 +214,16 @@ class VisitController extends ChangeNotifier {
   }
 
   Future<void> log(String shop, VisitOutcome outcome, String note) async {
-    final now = DateTime.now();
-    final id = '${now.microsecondsSinceEpoch}-${_random.nextInt(1 << 32)}';
+    final createdAt = _clock();
+    final id =
+        '${createdAt.microsecondsSinceEpoch}-${_random.nextInt(1 << 32)}';
     await store.insert(
       Visit(
         id: id,
         shop: shop.trim(),
         outcome: outcome,
         note: note.trim(),
-        createdAt: now,
+        createdAt: createdAt,
       ),
     );
     await refresh();

@@ -1,5 +1,5 @@
-import 'package:field_visits/main.dart';
 import 'package:field_visits/visits.dart';
+import 'package:field_visits/visits_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -113,5 +113,43 @@ void main() {
     expect(find.text('Synced'), findsOneWidget);
     expect(endpoint.attempts, hasLength(2));
     expect(endpoint.attempts.first, endpoint.attempts.last);
+  });
+
+  testWidgets('renders injected clock date and lazily scrolls large lists', (
+    tester,
+  ) async {
+    final store = MemoryStore();
+    final day = DateTime(2025, 6, 10, 9, 30);
+    for (var i = 0; i < 40; i++) {
+      await store.insert(
+        Visit(
+          id: 'visit-$i',
+          shop: 'Shop $i',
+          outcome: VisitOutcome.completed,
+          note: 'Checked shelf $i',
+          createdAt: day.add(Duration(minutes: i)),
+          synced: true,
+        ),
+      );
+    }
+    final controller = VisitController(
+      store,
+      FlakyEndpoint(),
+      clock: () => day,
+    );
+    addTearDown(controller.dispose);
+    await controller.refresh();
+
+    await tester.pumpWidget(
+      MaterialApp(home: VisitsPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tuesday, June 10, 2025'), findsOneWidget);
+    expect(find.text('40 visits logged'), findsOneWidget);
+    expect(find.text('Shop 39'), findsNothing);
+
+    await tester.scrollUntilVisible(find.text('Shop 39'), 350);
+    expect(find.text('Shop 39'), findsOneWidget);
   });
 }

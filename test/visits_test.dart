@@ -193,6 +193,25 @@ void main() {
     await controller.sync();
     expect(endpoint.attempts, ['one']);
   });
+
+  test('refresh rolls over to the next day using injected clock', () async {
+    final store = MemoryStore();
+    var now = DateTime(2025, 6, 10, 23, 59);
+    final controller = VisitController(
+      store,
+      FlakyEndpoint(),
+      clock: () => now,
+    );
+    addTearDown(controller.dispose);
+
+    await controller.log('Late Night Shop', VisitOutcome.completed, 'Closed');
+    expect(controller.visits.map((v) => v.shop), ['Late Night Shop']);
+
+    now = DateTime(2025, 6, 11, 0, 1);
+    await controller.refresh();
+    expect(controller.visits, isEmpty);
+    expect(controller.pendingCount, 1);
+  });
 }
 
 class _SelectiveEndpoint implements VisitEndpoint {
